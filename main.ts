@@ -1,4 +1,4 @@
-// Boost X daily entry (round that opened 2026-12-26).
+// Boost X daily entry (round that opened 2026-12-27).
 //
 // The deliverable itself is the list of public quote posts recorded in
 // POSTS.json. This program is the gatekeeper for that list: it reads the
@@ -9,7 +9,7 @@
 // Deliberately boring technology: Node's standard library only, no
 // third-party packages, and no network access of any kind.
 
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The harness tells us where inputs live and where outputs belong through
@@ -49,6 +49,12 @@ function loadManifest(): unknown {
 function extractPostUrls(manifest: unknown): string[] {
   if (typeof manifest !== "object" || manifest === null) {
     fail("manifest must be a JSON object");
+  }
+  const extraKeys = Object.keys(manifest as Record<string, unknown>).filter(
+    (key) => key !== "posts",
+  );
+  if (extraKeys.length > 0) {
+    fail(`manifest has unexpected keys: ${extraKeys.join(", ")}`);
   }
   const posts = (manifest as Record<string, unknown>).posts;
   if (!Array.isArray(posts)) {
@@ -115,7 +121,10 @@ function main(): void {
   const handle = validateUrls(urls);
 
   mkdirSync(outputDirectory, { recursive: true });
-  copyFileSync(manifestLocation, join(outputDirectory, "POSTS.json"));
+  // Stage a canonical manifest: only the validated posts, in listed order,
+  // so stray fields in the source file never reach the grader.
+  const canonical = JSON.stringify({ posts: urls }, null, 2) + "\n";
+  writeFileSync(join(outputDirectory, "POSTS.json"), canonical);
 
   console.log(
     `validated ${urls.length} post${urls.length === 1 ? "" : "s"} by @${handle}, manifest staged`,
